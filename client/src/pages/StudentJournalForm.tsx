@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { VoiceRecorder } from '@/components/VoiceRecorder';
-import { Plus, Trash2, Send, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Send, ArrowLeft, CloudUpload, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { trpc } from '@/lib/trpc';
 import { useLocation } from 'wouter';
@@ -23,6 +23,8 @@ interface FormData {
   community: SectionEntry[];
   reflection: SectionEntry[];
 }
+
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'restored';
 
 const SECTION_LABELS = {
   sports: {
@@ -47,10 +49,30 @@ const SECTION_LABELS = {
   },
 };
 
+const AUTOSAVE_INTERVAL_MS = 5000;
+const DRAFT_KEY_PREFIX = 'journal-draft';
+
+function getDraftKey(userId: string, weekNumber: number): string {
+  return `${DRAFT_KEY_PREFIX}-${userId}-week${weekNumber}`;
+}
+
+function hasAnyContent(data: FormData): boolean {
+  return (Object.keys(data) as (keyof FormData)[])
+    .filter((key) => key !== 'weekNumber')
+    .some((key) => {
+      const entries = data[key] as SectionEntry[];
+      return entries.length > 0 && entries.some((e) => e.text.trim());
+    });
+}
+
 export default function StudentJournalForm() {
   const { user, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [showRestoreBanner, setShowRestoreBanner] = useState(false);
+
   const [formData, setFormData] = useState<FormData>({
     weekNumber: getWeekNumber(),
     sports: [],
@@ -60,8 +82,77 @@ export default function StudentJournalForm() {
     reflection: [],
   });
 
+  const formDataRef = useRef(formData);
+  formDataRef.current = formData;
+
+  const draftKey = user
+    ? getDraftKey(user.openId, formData.weekNumber)
+    : null;
+
+  // --- Restore draft on mount ---
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { data: FormData; savedAt: string };
+      if (saved.data && hasAnyContent(saved.data)) {
+        setFormData(saved.data);
+        setLastSavedAt(new Date(saved.savedAt));
+        setSaveStatus('restored');
+        setShowRestoreBanner(true);
+        toast.info('A previous draft was restored.', { duration: 4000 });
+      }
+    } catch {
+      // Corrupted JSON — silently ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  // --- Auto-save loop ---
+  const saveDraft = useCallback(() => {
+    if (!draftKey) return;
+    const current = formDataRef.current;
+    if (!hasAnyContent(current)) {
+      // Draft was emptied — remove stale entry so it doesn't reappear
+      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+      setSaveStatus('idle');
+      setLastSavedAt(null);
+      return;
+    }
+    setSaveStatus('saving');
+    try {
+      const payload = JSON.stringify({ data: current, savedAt: new Date().toISOString() });
+      localStorage.setItem(draftKey, payload);
+      setLastSavedAt(new Date());
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('idle');
+    }
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const interval = setInterval(saveDraft, AUTOSAVE_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [draftKey, saveDraft]);
+
+  // --- Save before unload ---
+  useEffect(() => {
+    const handler = () => saveDraft();
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [saveDraft]);
+
+  // --- Clear draft after successful submit ---
+  const clearDraft = useCallback(() => {
+    if (!draftKey) return;
+    localStorage.removeItem(draftKey);
+  }, [draftKey]);
+
   const submitJournal = trpc.journal.submit.useMutation({
     onSuccess: () => {
+      clearDraft();
       toast.success('Journal submitted successfully!');
       setFormData({
         weekNumber: getWeekNumber(),
@@ -71,6 +162,8 @@ export default function StudentJournalForm() {
         community: [],
         reflection: [],
       });
+      setSaveStatus('idle');
+      setLastSavedAt(null);
       setLocation('/student/dashboard');
     },
     onError: (error) => {
@@ -112,14 +205,27 @@ export default function StudentJournalForm() {
     }));
   };
 
+  const handleDiscardDraft = () => {
+    if (!draftKey) return;
+    localStorage.removeItem(draftKey);
+    setFormData({
+      weekNumber: getWeekNumber(),
+      sports: [],
+      academics: [],
+      homeDorm: [],
+      community: [],
+      reflection: [],
+    });
+    setShowRestoreBanner(false);
+    setSaveStatus('idle');
+    setLastSavedAt(null);
+    toast.success('Draft discarded. Starting fresh.');
+  };
+
   const handleSubmit = async () => {
     if (!user) return;
 
-    const hasContent = Object.entries(formData)
-      .filter(([key]) => key !== 'weekNumber')
-      .some(([, entries]) => (entries as SectionEntry[]).length > 0 && (entries as SectionEntry[]).some((e: SectionEntry) => e.text.trim()));
-
-    if (!hasContent) {
+    if (!hasAnyContent(formData)) {
       toast.error('Please add at least one entry to your journal');
       return;
     }
@@ -171,6 +277,34 @@ export default function StudentJournalForm() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const renderSaveStatus = () => {
+    if (saveStatus === 'saving') {
+      return (
+        <span className="flex items-center gap-1.5 text-xs text-slate-500">
+          <CloudUpload className="w-3.5 h-3.5 animate-pulse" />
+          Saving draft...
+        </span>
+      );
+    }
+    if (saveStatus === 'saved' && lastSavedAt) {
+      return (
+        <span className="flex items-center gap-1.5 text-xs text-green-600">
+          <CloudUpload className="w-3.5 h-3.5" />
+          Draft saved {lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </span>
+      );
+    }
+    if (saveStatus === 'restored' && lastSavedAt) {
+      return (
+        <span className="flex items-center gap-1.5 text-xs text-blue-600">
+          <RotateCcw className="w-3.5 h-3.5" />
+          Draft restored from {lastSavedAt.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+        </span>
+      );
+    }
+    return null;
   };
 
   const renderSection = (key: keyof Omit<FormData, 'weekNumber'>, label: typeof SECTION_LABELS.sports) => (
@@ -230,9 +364,9 @@ export default function StudentJournalForm() {
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       <nav className="border-b border-slate-200 bg-white sticky top-0 z-50">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
-          <Button 
-            variant="ghost" 
-            size="sm" 
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setLocation('/student/dashboard')}
             className="gap-2"
           >
@@ -240,14 +374,34 @@ export default function StudentJournalForm() {
             Back
           </Button>
           <h1 className="text-2xl font-bold text-slate-900">New Journal Entry</h1>
+          <div className="ml-auto">
+            {renderSaveStatus()}
+          </div>
         </div>
       </nav>
 
       <div className="py-8 px-4">
         <div className="max-w-4xl mx-auto">
+          {showRestoreBanner && (
+            <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+              <p className="text-sm text-blue-800">
+                A saved draft from your previous session was restored. You can continue editing or discard it.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDiscardDraft}
+                className="shrink-0 gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-100"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Discard Draft
+              </Button>
+            </div>
+          )}
+
           <div className="mb-8">
             <h2 className="text-lg font-semibold text-slate-900">Week {formData.weekNumber}</h2>
-            <p className="text-slate-600 mt-1">Write or speak your reflections for each section below</p>
+            <p className="text-slate-600 mt-1">Write or speak your reflections for each section below. Your progress is auto-saved every {AUTOSAVE_INTERVAL_MS / 1000} seconds.</p>
           </div>
 
           <div className="space-y-6">

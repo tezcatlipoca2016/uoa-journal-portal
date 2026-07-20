@@ -15,3 +15,4 @@
 - [x] Run TypeScript type check (0 errors)
 - [x] Run production build (successful)
 - [x] Dev server running and serving the UOA Journal Portal landing page
+- [x] Add auto-save feature to StudentJournalForm (localStorage draft persistence, restore on load, save status indicator, clear on submit)
