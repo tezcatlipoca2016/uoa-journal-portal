@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, journals, journalReviews, notifications, InsertNotification } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,126 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function updateUserParentEmail(userId: number, parentEmail: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(users)
+    .set({ parentEmail })
+    .where(eq(users.id, userId));
+  return result;
+}
+
+/**
+ * Journal queries
+ */
+export async function getJournalsByStudentId(studentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.select().from(journals)
+    .where(eq(journals.studentId, studentId))
+    .orderBy(desc(journals.submittedAt));
+  return result;
+}
+
+export async function getJournalById(journalId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(journals)
+    .where(eq(journals.id, journalId))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getAllJournals() {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.select().from(journals)
+    .orderBy(desc(journals.submittedAt));
+  return result;
+}
+
+export async function createJournal(studentId: number, weekNumber: number, content: unknown) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(journals).values({
+    studentId,
+    weekNumber,
+    content: content as any,
+    status: "pending",
+  });
+  return result;
+}
+
+/**
+ * Journal review queries
+ */
+export async function getReviewByJournalId(journalId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(journalReviews)
+    .where(eq(journalReviews.journalId, journalId))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function createReview(journalId: number, adminId: number, decision: "approved" | "held" | "rejected", internalNotes?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(journalReviews).values({
+    journalId,
+    adminId,
+    decision,
+    internalNotes: internalNotes || null,
+    forwardedToParent: false,
+  });
+  return result;
+}
+
+export async function updateReviewForwardStatus(reviewId: number, forwardedToParent: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(journalReviews)
+    .set({
+      forwardedToParent,
+      forwardedAt: forwardedToParent ? new Date() : null,
+    })
+    .where(eq(journalReviews.id, reviewId));
+  return result;
+}
+
+export async function updateJournalStatus(journalId: number, status: "pending" | "approved" | "forwarded_to_parent" | "held" | "rejected") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(journals)
+    .set({ status })
+    .where(eq(journals.id, journalId));
+  return result;
+}
+
+/**
+ * Notification queries
+ */
+export async function getNotificationsByStudentId(studentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.select().from(notifications)
+    .where(eq(notifications.studentId, studentId))
+    .orderBy(desc(notifications.createdAt));
+  return result;
+}
+
+export async function createNotification(data: InsertNotification) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(notifications).values(data);
+  return result;
+}
+
+export async function markNotificationAsRead(notificationId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(notifications)
+    .set({ isRead: true, readAt: new Date() })
+    .where(eq(notifications.id, notificationId));
+  return result;
+}

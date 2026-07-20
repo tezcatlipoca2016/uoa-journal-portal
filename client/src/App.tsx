@@ -5,14 +5,22 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import StudentDashboard from "./pages/StudentDashboard";
+import StudentJournalForm from "./pages/StudentJournalForm";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminJournalReview from "./pages/AdminJournalReview";
+import StudentProfile from "./pages/StudentProfile";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
+      <Route path="/" component={Home} />
+      <Route path="/student/dashboard" component={StudentDashboard} />
+      <Route path="/student/journal/new" component={StudentJournalForm} />
+      <Route path="/student/profile" component={StudentProfile} />
+      <Route path="/admin/dashboard" component={AdminDashboard} />
+      <Route path="/admin/journal/:id" component={AdminJournalReview} />
+      <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -26,10 +34,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />

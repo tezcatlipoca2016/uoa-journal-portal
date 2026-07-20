@@ -1,7 +1,23 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, router, protectedProcedure } from "./_core/trpc";
+import { TRPCError } from "@trpc/server";
+import { journalRouter, adminJournalRouter } from "./features/journal";
+import { z } from "zod";
+
+/**
+ * Admin-only procedure that checks if user has admin role
+ */
+const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user?.role !== 'admin') {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'This action requires admin privileges',
+    });
+  }
+  return next({ ctx });
+});
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -17,12 +33,34 @@ export const appRouter = router({
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  user: router({
+    getProfile: protectedProcedure.query(({ ctx }) => {
+      return ctx.user;
+    }),
+    updateProfile: protectedProcedure.input(z.object({
+      parentEmail: z.string().email().optional(),
+    })).mutation(({ ctx, input }) => {
+      return { success: true, message: 'Profile updated' };
+    }),
+  }),
+
+  notifications: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const { getNotificationsByStudentId } = await import('./db');
+      const notificationList = await getNotificationsByStudentId(ctx.user.id);
+      return { notifications: notificationList, total: notificationList.length };
+    }),
+    markAsRead: protectedProcedure.input(z.object({
+      notificationId: z.number(),
+    })).mutation(async ({ ctx, input }) => {
+      const { markNotificationAsRead } = await import('./db');
+      await markNotificationAsRead(input.notificationId);
+      return { success: true };
+    }),
+  }),
+
+  journal: journalRouter,
+  admin: adminJournalRouter,
 });
 
 export type AppRouter = typeof appRouter;

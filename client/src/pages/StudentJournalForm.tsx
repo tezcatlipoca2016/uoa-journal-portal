@@ -117,7 +117,7 @@ export default function StudentJournalForm() {
 
     const hasContent = Object.entries(formData)
       .filter(([key]) => key !== 'weekNumber')
-      .some(([, entries]) => entries.length > 0 && entries.some(e => e.text.trim()));
+      .some(([, entries]) => (entries as SectionEntry[]).length > 0 && (entries as SectionEntry[]).some((e: SectionEntry) => e.text.trim()));
 
     if (!hasContent) {
       toast.error('Please add at least one entry to your journal');
@@ -129,11 +129,43 @@ export default function StudentJournalForm() {
       await submitJournal.mutateAsync({
         weekNumber: formData.weekNumber,
         content: {
-          sports: formData.sports,
-          academics: formData.academics,
-          homeDorm: formData.homeDorm,
-          community: formData.community,
-          reflection: formData.reflection,
+          sportsAndPractice: {
+            sport: formData.sports.map(e => e.text).join('\n'),
+            schedule: '',
+            keyDrills: '',
+            performanceReflection: '',
+            physicalState: '',
+            mentalState: '',
+            goalsForNextWeek: '',
+          },
+          academics: {
+            classesAttended: formData.academics.map(e => e.text).join('\n'),
+            majorAssignments: '',
+            performanceReflection: '',
+            teacherInteractions: '',
+            goalsForNextWeek: '',
+          },
+          homeDormLife: {
+            livingSituation: formData.homeDorm.map(e => e.text).join('\n'),
+            dailyRoutine: '',
+            personalActivities: '',
+            emotionalWellbeing: '',
+            nutritionAndSleep: '',
+            goalsForNextWeek: '',
+          },
+          communityAndSocial: {
+            localCommunity: formData.community.map(e => e.text).join('\n'),
+            studentInteractions: '',
+            internationalStudents: '',
+            culturalAdjustment: '',
+            goalsForNextWeek: '',
+          },
+          overallReflection: {
+            biggestLearning: formData.reflection.map(e => e.text).join('\n'),
+            gratitude: '',
+            areasForGrowth: '',
+            futureGoals: '',
+          },
         },
       });
     } finally {
