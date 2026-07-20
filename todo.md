@@ -17,3 +17,5 @@
 - [x] Dev server running and serving the UOA Journal Portal landing page
 - [x] Add auto-save feature to StudentJournalForm (localStorage draft persistence, restore on load, save status indicator, clear on submit)
 - [x] Show student name alongside student ID in AdminDashboard journal list (update getAllJournals query to join users table, update UI)
+- [x] Redesign Home page with visual dashboard-style layout (stats strip, 5 reflection area cards, 3-step workflow, auto-save highlight mockup, CTA section)
+- [x] Add regression coverage for the Home page visual dashboard sections, chart, and motion setup
