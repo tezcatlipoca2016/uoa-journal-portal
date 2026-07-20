@@ -16,3 +16,4 @@
 - [x] Run production build (successful)
 - [x] Dev server running and serving the UOA Journal Portal landing page
 - [x] Add auto-save feature to StudentJournalForm (localStorage draft persistence, restore on load, save status indicator, clear on submit)
+- [x] Show student name alongside student ID in AdminDashboard journal list (update getAllJournals query to join users table, update UI)

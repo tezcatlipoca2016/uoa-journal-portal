@@ -122,7 +122,19 @@ export async function getJournalById(journalId: number) {
 export async function getAllJournals() {
   const db = await getDb();
   if (!db) return [];
-  const result = await db.select().from(journals)
+  const result = await db.select({
+    id: journals.id,
+    studentId: journals.studentId,
+    studentName: users.name,
+    weekNumber: journals.weekNumber,
+    content: journals.content,
+    status: journals.status,
+    submittedAt: journals.submittedAt,
+    createdAt: journals.createdAt,
+    updatedAt: journals.updatedAt,
+  })
+    .from(journals)
+    .leftJoin(users, eq(journals.studentId, users.id))
     .orderBy(desc(journals.submittedAt));
   return result;
 }

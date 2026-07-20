@@ -51,7 +51,7 @@ export default function AdminDashboard() {
                   <div>
                     <h3 className="text-lg font-semibold text-foreground">Journal #{journal.id}</h3>
                     <p className="text-sm text-muted-foreground">
-                      Week {journal.weekNumber} • Student ID: {journal.studentId}
+                      Week {journal.weekNumber} • {(journal as any).studentName || 'Unknown Student'} (ID: {journal.studentId})
                     </p>
                   </div>
                   <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusBadge(journal.status)}`}>
