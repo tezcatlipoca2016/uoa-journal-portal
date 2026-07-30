@@ -21,3 +21,12 @@
 - [x] Add regression coverage for the Home page visual dashboard sections, chart, and motion setup
 - [x] Redesign StudentDashboard with visual stats cards, journal status pie chart, and improved card layout
 - [x] Redesign AdminDashboard with overview stats, status pie chart, per-student bar chart, and improved journal card layout
+- [x] Add passwordHash column to users table via SQL migration
+- [x] Create auth tRPC procedures: register, login, logout with bcrypt password hashing
+- [x] Create Login page with email/password form
+- [x] Create Register page with name/email/password form
+- [x] Update App.tsx routes to add /login and /register pages
+- [x] Update Home page to link to /login and /register instead of Manus OAuth
+- [x] Update server context to support password-based session tokens (reuses existing JWT session mechanism)
+- [x] Add vitest tests for new auth routes (home-page.test.ts updated to verify local auth links)
+- [x] Validate build, tests, and publish

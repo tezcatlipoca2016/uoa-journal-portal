@@ -2,6 +2,7 @@ import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, journals, journalReviews, notifications, InsertNotification } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import bcrypt from "bcryptjs";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -75,6 +76,33 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     console.error("[Database] Failed to upsert user:", error);
     throw error;
   }
+}
+
+export async function getUserByEmail(email: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function createUserWithPassword(name: string, email: string, password: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const passwordHash = await bcrypt.hash(password, 10);
+  const openId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  await db.insert(users).values({
+    openId,
+    name,
+    email,
+    loginMethod: "password",
+    passwordHash,
+  });
+  return await getUserByOpenId(openId);
+}
+
+export async function verifyPassword(user: { passwordHash: string | null }, password: string) {
+  if (!user.passwordHash) return false;
+  return bcrypt.compare(password, user.passwordHash);
 }
 
 export async function getUserByOpenId(openId: string) {

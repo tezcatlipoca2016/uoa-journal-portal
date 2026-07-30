@@ -1,7 +1,6 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getLoginUrl } from "@/const";
 import {
   ArrowRight,
   BookOpen,
@@ -77,7 +76,7 @@ export default function Home() {
               About Program
             </a>
             <Button asChild>
-              <a href={getLoginUrl()}>Sign In</a>
+              <a href="/login">Sign In</a>
             </Button>
           </div>
         </div>
@@ -130,7 +129,7 @@ export default function Home() {
               className="flex flex-col sm:flex-row gap-4 justify-center pt-4"
             >
               <Button size="lg" asChild className="gap-2">
-                <a href={getLoginUrl()}>
+                <a href="/register">
                   Get Started
                   <ArrowRight className="w-4 h-4" />
                 </a>
@@ -420,7 +419,7 @@ export default function Home() {
             student-athlete at Universal One Academy.
           </p>
           <Button size="lg" variant="secondary" asChild className="gap-2">
-            <a href={getLoginUrl()}>
+            <a href="/login">
               Sign In Now
               <ArrowRight className="w-4 h-4" />
             </a>

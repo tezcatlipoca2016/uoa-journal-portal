@@ -23,4 +23,10 @@ describe("Home page visual dashboard", () => {
     expect(homePageSource).toContain("ResponsiveContainer");
     expect(homePageSource).toContain("reflectionData");
   });
+
+  it("uses local /login and /register routes instead of Manus OAuth", () => {
+    expect(homePageSource).toContain('href="/login"');
+    expect(homePageSource).toContain('href="/register"');
+    expect(homePageSource).not.toContain("getLoginUrl");
+  });
 });
