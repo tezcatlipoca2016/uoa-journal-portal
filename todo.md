@@ -19,3 +19,5 @@
 - [x] Show student name alongside student ID in AdminDashboard journal list (update getAllJournals query to join users table, update UI)
 - [x] Redesign Home page with visual dashboard-style layout (stats strip, 5 reflection area cards, 3-step workflow, auto-save highlight mockup, CTA section)
 - [x] Add regression coverage for the Home page visual dashboard sections, chart, and motion setup
+- [x] Redesign StudentDashboard with visual stats cards, journal status pie chart, and improved card layout
+- [x] Redesign AdminDashboard with overview stats, status pie chart, per-student bar chart, and improved journal card layout
