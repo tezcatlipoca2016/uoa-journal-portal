@@ -7,6 +7,8 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import StudentDashboard from "./pages/StudentDashboard";
 import StudentJournalForm from "./pages/StudentJournalForm";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -19,6 +21,8 @@ function Router() {
       <Route path={"/"} component={Home} />
       <Route path={"/login"} component={Login} />
       <Route path={"/register"} component={Register} />
+      <Route path={"/forgot-password"} component={ForgotPassword} />
+      <Route path={"/reset-password"} component={ResetPassword} />
       <Route path={"/student/dashboard"} component={StudentDashboard} />
       <Route path="/student/journal/new" component={StudentJournalForm} />
       <Route path="/student/profile" component={StudentProfile} />

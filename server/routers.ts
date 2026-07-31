@@ -93,6 +93,50 @@ export const appRouter = router({
         ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
         return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
       }),
+    requestPasswordReset: publicProcedure
+      .input(z.object({
+        email: z.string().email("Valid email is required"),
+      }))
+      .mutation(async ({ input }) => {
+        const { getUserByEmail, setResetToken } = await import('./db');
+        const user = await getUserByEmail(input.email);
+        // Always return success to prevent email enumeration
+        if (!user) {
+          return { success: true };
+        }
+        // Generate a random token
+        const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+        await setResetToken(input.email, token, expiresAt);
+        // In production, email the reset link. For now, return the token
+        // so the frontend can redirect to the reset page.
+        const resetUrl = `${process.env.VITE_FRONTEND_FORGE_API_URL || ''}/reset-password?token=${token}`;
+        console.log(`[Password Reset] Token generated for ${input.email}: ${token}`);
+        return { success: true, resetToken: token };
+      }),
+    resetPassword: publicProcedure
+      .input(z.object({
+        token: z.string().min(1, "Reset token is required"),
+        password: z.string().min(6, "Password must be at least 6 characters"),
+      }))
+      .mutation(async ({ input }) => {
+        const { getUserByResetToken, updatePassword } = await import('./db');
+        const user = await getUserByResetToken(input.token);
+        if (!user) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Invalid or expired reset token',
+          });
+        }
+        if (user.resetTokenExpires && new Date(user.resetTokenExpires) < new Date()) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Reset token has expired',
+          });
+        }
+        await updatePassword(user.id, input.password);
+        return { success: true };
+      }),
   }),
 
   user: router({

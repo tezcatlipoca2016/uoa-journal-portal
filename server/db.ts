@@ -105,6 +105,33 @@ export async function verifyPassword(user: { passwordHash: string | null }, pass
   return bcrypt.compare(password, user.passwordHash);
 }
 
+export async function setResetToken(email: string, token: string, expiresAt: Date) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({
+    resetToken: token,
+    resetTokenExpires: expiresAt,
+  }).where(eq(users.email, email));
+}
+
+export async function getUserByResetToken(token: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(users).where(eq(users.resetToken, token)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updatePassword(userId: number, newPassword: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await db.update(users).set({
+    passwordHash,
+    resetToken: null,
+    resetTokenExpires: null,
+  }).where(eq(users.id, userId));
+}
+
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) {

@@ -30,3 +30,11 @@
 - [x] Update server context to support password-based session tokens (reuses existing JWT session mechanism)
 - [x] Add vitest tests for new auth routes (home-page.test.ts updated to verify local auth links)
 - [x] Validate build, tests, and publish
+- [x] Add resetToken and resetTokenExpires columns to users table
+- [x] Create requestPasswordReset and resetPassword tRPC procedures
+- [x] Create ForgotPassword page (email entry form)
+- [x] Create ResetPassword page (new password entry form)
+- [x] Update App.tsx routes for /forgot-password and /reset-password
+- [x] Update Login page with "Forgot password?" link
+- [x] Add vitest tests for password reset procedures (5 new tests: unknown email, valid token generation, invalid token, expired token, valid reset)
+- [x] Validate build, tests, and publish

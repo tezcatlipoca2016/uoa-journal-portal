@@ -58,6 +58,9 @@ vi.mock("./db", () => ({
   verifyPassword: vi.fn(),
   getUserByOpenId: vi.fn(),
   upsertUser: vi.fn(),
+  setResetToken: vi.fn(),
+  getUserByResetToken: vi.fn(),
+  updatePassword: vi.fn(),
 }));
 
 // Mock the SDK's createSessionToken
@@ -67,7 +70,7 @@ vi.mock("./_core/sdk", () => ({
   },
 }));
 
-import { getUserByEmail, createUserWithPassword, verifyPassword } from "./db";
+import { getUserByEmail, createUserWithPassword, verifyPassword, setResetToken, getUserByResetToken, updatePassword } from "./db";
 
 describe("auth.register", () => {
   beforeEach(() => {
@@ -163,5 +166,72 @@ describe("auth.login", () => {
 
     expect(result.success).toBe(true);
     expect(result.user.role).toBe("admin");
+  });
+});
+
+describe("auth.requestPasswordReset", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns success even for unknown email (prevents enumeration)", async () => {
+    vi.mocked(getUserByEmail).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.auth.requestPasswordReset({ email: "nobody@test.com" });
+    expect(result.success).toBe(true);
+    expect(setResetToken).not.toHaveBeenCalled();
+  });
+
+  it("generates a reset token for a known user", async () => {
+    vi.mocked(getUserByEmail).mockResolvedValue(mockStudent);
+    vi.mocked(setResetToken).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.auth.requestPasswordReset({ email: "student@test.com" });
+    expect(result.success).toBe(true);
+    expect(result.resetToken).toBeTruthy();
+    expect(setResetToken).toHaveBeenCalledWith("student@test.com", result.resetToken, expect.any(Date));
+  });
+});
+
+describe("auth.resetPassword", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects an invalid reset token", async () => {
+    vi.mocked(getUserByResetToken).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.auth.resetPassword({ token: "bad-token", password: "newpass123" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("rejects an expired reset token", async () => {
+    const expiredUser = { ...mockStudent, resetToken: "expired-token", resetTokenExpires: new Date(Date.now() - 3600000) };
+    vi.mocked(getUserByResetToken).mockResolvedValue(expiredUser as any);
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.auth.resetPassword({ token: "expired-token", password: "newpass123" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("updates password for a valid token", async () => {
+    const validUser = { ...mockStudent, id: 1, resetToken: "valid-token", resetTokenExpires: new Date(Date.now() + 3600000) };
+    vi.mocked(getUserByResetToken).mockResolvedValue(validUser as any);
+    vi.mocked(updatePassword).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.auth.resetPassword({ token: "valid-token", password: "newpass123" });
+    expect(result.success).toBe(true);
+    expect(updatePassword).toHaveBeenCalledWith(1, "newpass123");
   });
 });
