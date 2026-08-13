@@ -38,3 +38,14 @@
 - [x] Update Login page with "Forgot password?" link
 - [x] Add vitest tests for password reset procedures (5 new tests: unknown email, valid token generation, invalid token, expired token, valid reset)
 - [x] Validate build, tests, and publish
+- [ ] Add shared visual password-strength guidance to registration and password-reset forms
+- [ ] Add animated password-reset success confirmation with automatic login-page redirect
+- [ ] Add guarded admin password-setup procedure and direct-login setup page
+- [ ] Add regression coverage for password strength, reset completion, and admin setup
+- [ ] Validate and publish the authentication enhancements
+- [ ] Verify authenticated voice recording, upload, transcription, and text insertion end to end
+- [x] Return accurate authentication, size, storage, and transcription errors from the voice endpoint
+- [x] Add voice endpoint regression coverage for success, oversized input, and upstream failures
+- [x] Add a $99 physical journal copy page for families, including ordering guidance
+- [x] Research and document PDF print-on-demand providers that print and ship to families
+- [ ] Test and publish the voice and physical-copy enhancements

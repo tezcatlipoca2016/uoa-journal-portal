@@ -68,6 +68,12 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-4">
             <a
+              href="/family-copy"
+              className="hidden text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline"
+            >
+              Family Print
+            </a>
+            <a
               href="https://universaloneacademy.com/international-athletics"
               target="_blank"
               rel="noopener noreferrer"

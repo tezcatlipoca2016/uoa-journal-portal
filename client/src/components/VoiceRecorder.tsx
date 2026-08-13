@@ -57,32 +57,34 @@ export function VoiceRecorder({ onTranscriptionComplete, disabled = false }: Voi
       return;
     }
 
+    const maxAudioBytes = 16 * 1024 * 1024;
+    if (audioBlob.size > maxAudioBytes) {
+      toast.error('Recording is too large. Please keep it under 16 MB.');
+      return;
+    }
+
     setIsTranscribing(true);
     try {
-      // Upload audio to storage first
-      const formData = new FormData();
-      formData.append('file', audioBlob, 'recording.webm');
-
-      const uploadResponse = await fetch('/api/upload-audio', {
-        method: 'POST',
-        body: formData,
+      const audioBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Failed to read the recording'));
+        reader.readAsDataURL(audioBlob);
       });
 
-      if (!uploadResponse.ok) {
-        throw new Error('Failed to upload audio');
-      }
-
-      const { audioUrl } = await uploadResponse.json();
-
-      // Call transcription API
-      const transcriptionResponse = await fetch('/api/transcribe', {
+      const transcriptionResponse = await fetch('/api/audio/transcribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audioUrl }),
+        body: JSON.stringify({
+          audioBase64,
+          mimeType: audioBlob.type || 'audio/webm',
+          language: 'en',
+        }),
       });
 
       if (!transcriptionResponse.ok) {
-        throw new Error('Failed to transcribe audio');
+        const payload = await transcriptionResponse.json().catch(() => ({}));
+        throw new Error(payload.error || 'Failed to transcribe audio');
       }
 
       const { text } = await transcriptionResponse.json();
@@ -91,7 +93,7 @@ export function VoiceRecorder({ onTranscriptionComplete, disabled = false }: Voi
       setPlaybackUrl('');
       toast.success('Transcription complete');
     } catch (error) {
-      toast.error('Failed to transcribe audio');
+      toast.error(error instanceof Error ? error.message : 'Failed to transcribe audio');
       console.error('Transcription error:', error);
     } finally {
       setIsTranscribing(false);
