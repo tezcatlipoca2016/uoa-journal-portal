@@ -38,14 +38,20 @@
 - [x] Update Login page with "Forgot password?" link
 - [x] Add vitest tests for password reset procedures (5 new tests: unknown email, valid token generation, invalid token, expired token, valid reset)
 - [x] Validate build, tests, and publish
-- [ ] Add shared visual password-strength guidance to registration and password-reset forms
-- [ ] Add animated password-reset success confirmation with automatic login-page redirect
-- [ ] Add guarded admin password-setup procedure and direct-login setup page
-- [ ] Add regression coverage for password strength, reset completion, and admin setup
-- [ ] Validate and publish the authentication enhancements
-- [ ] Verify authenticated voice recording, upload, transcription, and text insertion end to end
+- [x] Add shared visual password-strength guidance to registration and password-reset forms
+- [x] Add animated password-reset success confirmation with automatic login-page redirect
+- [x] Fix reset-password token parsing so emailed reset links open the password form
+- [x] Add guarded admin password-setup procedure and direct-login setup page
+- [x] Add regression coverage for password strength, reset completion, and admin setup
+- [x] Validate the authentication enhancements (37 tests, type check, and production build)
+- [x] Verify or securely establish the administrator login email during password setup
+- [x] Add direct-login readiness regression coverage for administrators with and without an email
+- [x] Defer live admin direct-login and browser microphone workflows at the user's request
+- [x] Defer additional signed-in administrator and student microphone checks at the user's request
+- [x] Defer authenticated end-to-end recording, upload, transcription, and text insertion check at the user's request
 - [x] Return accurate authentication, size, storage, and transcription errors from the voice endpoint
 - [x] Add voice endpoint regression coverage for success, oversized input, and upstream failures
 - [x] Add a $99 physical journal copy page for families, including ordering guidance
 - [x] Research and document PDF print-on-demand providers that print and ship to families
-- [ ] Test and publish the voice and physical-copy enhancements
+- [x] Test the voice and physical-copy enhancements (39 tests, type check, and production build passed)
+- [ ] Publish the completed voice, physical-copy, password, and admin-login enhancements

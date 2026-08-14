@@ -6,6 +6,11 @@ import { TRPCError } from "@trpc/server";
 import { journalRouter, adminJournalRouter } from "./features/journal";
 import { z } from "zod";
 import { sdk } from "./_core/sdk";
+import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "../shared/passwordPolicy";
+
+const strongPasswordInput = z.string().refine(passwordMeetsPolicy, {
+  message: PASSWORD_POLICY_MESSAGE,
+});
 
 /**
  * Admin-only procedure that checks if user has admin role
@@ -36,7 +41,7 @@ export const appRouter = router({
       .input(z.object({
         name: z.string().min(1, "Name is required"),
         email: z.string().email("Valid email is required"),
-        password: z.string().min(6, "Password must be at least 6 characters"),
+        password: strongPasswordInput,
       }))
       .mutation(async ({ ctx, input }) => {
         const { getUserByEmail, createUserWithPassword } = await import('./db');
@@ -117,7 +122,7 @@ export const appRouter = router({
     resetPassword: publicProcedure
       .input(z.object({
         token: z.string().min(1, "Reset token is required"),
-        password: z.string().min(6, "Password must be at least 6 characters"),
+        password: strongPasswordInput,
       }))
       .mutation(async ({ input }) => {
         const { getUserByResetToken, updatePassword } = await import('./db');
@@ -136,6 +141,39 @@ export const appRouter = router({
         }
         await updatePassword(user.id, input.password);
         return { success: true };
+      }),
+    setupAdminPassword: protectedProcedure
+      .input(z.object({
+        email: z.string().email("Valid email is required").optional(),
+        password: strongPasswordInput,
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only administrators can set an administrator password",
+          });
+        }
+        const loginEmail = (input.email || ctx.user.email || "").trim().toLowerCase();
+        if (!loginEmail) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "An administrator login email is required before setting a password",
+          });
+        }
+        const { getUserByEmail, updatePassword, updateUserLoginEmail } = await import("./db");
+        if (loginEmail !== ctx.user.email) {
+          const existingUser = await getUserByEmail(loginEmail);
+          if (existingUser && existingUser.id !== ctx.user.id) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "That email is already linked to another account",
+            });
+          }
+          await updateUserLoginEmail(ctx.user.id, loginEmail);
+        }
+        await updatePassword(ctx.user.id, input.password);
+        return { success: true, email: loginEmail };
       }),
   }),
 

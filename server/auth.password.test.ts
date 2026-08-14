@@ -61,6 +61,7 @@ vi.mock("./db", () => ({
   setResetToken: vi.fn(),
   getUserByResetToken: vi.fn(),
   updatePassword: vi.fn(),
+  updateUserLoginEmail: vi.fn(),
 }));
 
 // Mock the SDK's createSessionToken
@@ -70,7 +71,9 @@ vi.mock("./_core/sdk", () => ({
   },
 }));
 
-import { getUserByEmail, createUserWithPassword, verifyPassword, setResetToken, getUserByResetToken, updatePassword } from "./db";
+import { getUserByEmail, createUserWithPassword, verifyPassword, setResetToken, getUserByResetToken, updatePassword, updateUserLoginEmail } from "./db";
+
+const strongPassword = "Journal!2026";
 
 describe("auth.register", () => {
   beforeEach(() => {
@@ -86,7 +89,7 @@ describe("auth.register", () => {
       caller.auth.register({
         name: "New Student",
         email: "student@test.com",
-        password: "password123",
+        password: strongPassword,
       })
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
@@ -100,13 +103,22 @@ describe("auth.register", () => {
     const result = await caller.auth.register({
       name: "New Student",
       email: "new@test.com",
-      password: "password123",
+      password: strongPassword,
     });
 
     expect(result.success).toBe(true);
     expect(result.user.name).toBe("Test Student");
     expect(setCookies).toHaveLength(1);
     expect(setCookies[0]?.name).toBe("app_session_id");
+  });
+
+  it("rejects a password that does not meet the strength policy", async () => {
+    const { ctx } = createMockContext(null);
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.auth.register({ name: "New Student", email: "new@test.com", password: "password123" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
 
@@ -208,7 +220,7 @@ describe("auth.resetPassword", () => {
     const caller = appRouter.createCaller(ctx);
 
     await expect(
-      caller.auth.resetPassword({ token: "bad-token", password: "newpass123" })
+      caller.auth.resetPassword({ token: "bad-token", password: strongPassword })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
@@ -219,7 +231,7 @@ describe("auth.resetPassword", () => {
     const caller = appRouter.createCaller(ctx);
 
     await expect(
-      caller.auth.resetPassword({ token: "expired-token", password: "newpass123" })
+      caller.auth.resetPassword({ token: "expired-token", password: strongPassword })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
@@ -230,8 +242,58 @@ describe("auth.resetPassword", () => {
     const { ctx } = createMockContext(null);
     const caller = appRouter.createCaller(ctx);
 
-    const result = await caller.auth.resetPassword({ token: "valid-token", password: "newpass123" });
+    const result = await caller.auth.resetPassword({ token: "valid-token", password: strongPassword });
     expect(result.success).toBe(true);
-    expect(updatePassword).toHaveBeenCalledWith(1, "newpass123");
+    expect(updatePassword).toHaveBeenCalledWith(1, strongPassword);
+  });
+});
+
+describe("auth.setupAdminPassword", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("allows an existing admin to establish a direct-login password", async () => {
+    vi.mocked(updatePassword).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(mockAdmin);
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.auth.setupAdminPassword({ password: strongPassword });
+    expect(result.success).toBe(true);
+    expect(result.email).toBe(mockAdmin.email);
+    expect(updatePassword).toHaveBeenCalledWith(mockAdmin.id, strongPassword);
+  });
+
+  it("establishes an email before saving a password for an OAuth-created admin without one", async () => {
+    const adminWithoutEmail = { ...mockAdmin, email: null };
+    vi.mocked(getUserByEmail).mockResolvedValue(undefined);
+    vi.mocked(updateUserLoginEmail).mockResolvedValue(undefined);
+    vi.mocked(updatePassword).mockResolvedValue(undefined);
+    const { ctx } = createMockContext(adminWithoutEmail);
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.auth.setupAdminPassword({ email: "principal@test.com", password: strongPassword });
+    expect(result.email).toBe("principal@test.com");
+    expect(updateUserLoginEmail).toHaveBeenCalledWith(mockAdmin.id, "principal@test.com");
+    expect(updatePassword).toHaveBeenCalledWith(mockAdmin.id, strongPassword);
+  });
+
+  it("requires an email when an OAuth-created admin has none", async () => {
+    const adminWithoutEmail = { ...mockAdmin, email: null };
+    const { ctx } = createMockContext(adminWithoutEmail);
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.auth.setupAdminPassword({ password: strongPassword })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("prevents students from changing an administrator password", async () => {
+    const { ctx } = createMockContext(mockStudent);
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.auth.setupAdminPassword({ password: strongPassword })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

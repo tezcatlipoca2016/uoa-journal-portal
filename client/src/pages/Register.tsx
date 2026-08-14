@@ -8,6 +8,8 @@ import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { PasswordStrengthMeter } from "@/components/PasswordStrengthMeter";
+import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "@shared/passwordPolicy";
 
 export default function Register() {
   const [, navigate] = useLocation();
@@ -38,8 +40,8 @@ export default function Register() {
       toast.error("Passwords do not match");
       return;
     }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!passwordMeetsPolicy(password)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
     setIsSubmitting(true);
@@ -106,7 +108,7 @@ export default function Register() {
                 <Input
                   id="password"
                   type="password"
-                  placeholder="At least 6 characters"
+                  placeholder="Create a strong password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10"
@@ -114,6 +116,7 @@ export default function Register() {
                   autoComplete="new-password"
                 />
               </div>
+              <PasswordStrengthMeter password={password} />
             </div>
 
             <div className="space-y-2">

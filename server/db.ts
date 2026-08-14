@@ -132,6 +132,15 @@ export async function updatePassword(userId: number, newPassword: string) {
   }).where(eq(users.id, userId));
 }
 
+export async function updateUserLoginEmail(userId: number, email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({
+    email,
+    loginMethod: "password",
+  }).where(eq(users.id, userId));
+}
+
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) {

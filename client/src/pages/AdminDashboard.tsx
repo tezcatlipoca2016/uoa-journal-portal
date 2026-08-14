@@ -11,6 +11,7 @@ import {
   Users,
   FileText,
   ArrowRight,
+  ShieldCheck,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import {
@@ -111,9 +112,15 @@ export default function AdminDashboard() {
               <p className="text-xs text-muted-foreground">Journal Review & Management</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => logout()}>
-            <LogOut className="w-4 h-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/admin/setup-password")}>
+              <ShieldCheck className="w-4 h-4" />
+              Security
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => logout()}>
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
       </nav>
 

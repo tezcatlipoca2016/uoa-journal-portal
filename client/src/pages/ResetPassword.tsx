@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,14 +8,31 @@ import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { PasswordStrengthMeter } from "@/components/PasswordStrengthMeter";
+import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "@shared/passwordPolicy";
 
 export default function ResetPassword() {
-  const [location, navigate] = useLocation();
-  const token = new URLSearchParams(location.split("?")[1] || "").get("token") || "";
+  const [, navigate] = useLocation();
+  const token = new URLSearchParams(window.location.search).get("token") || "";
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState(4);
+
+  useEffect(() => {
+    if (!done) return;
+
+    const intervalId = window.setInterval(() => {
+      setSecondsRemaining((seconds) => Math.max(seconds - 1, 0));
+    }, 1000);
+    const redirectId = window.setTimeout(() => navigate("/login"), 4000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.clearTimeout(redirectId);
+    };
+  }, [done, navigate]);
 
   const resetMutation = trpc.auth.resetPassword.useMutation({
     onSuccess: () => {
@@ -39,8 +56,8 @@ export default function ResetPassword() {
       toast.error("Passwords do not match");
       return;
     }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!passwordMeetsPolicy(password)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
     setIsSubmitting(true);
@@ -65,17 +82,43 @@ export default function ResetPassword() {
           </div>
 
           {done ? (
-            <div className="space-y-4 text-center">
-              <div className="w-14 h-14 rounded-full bg-accent/10 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-7 h-7 text-accent" />
-              </div>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="space-y-4 text-center"
+              role="status"
+            >
+              <motion.div
+                initial={{ scale: 0.7, rotate: -12 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 300, damping: 18, delay: 0.08 }}
+                className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent/10"
+              >
+                <CheckCircle2 className="h-9 w-9 text-accent" />
+                {[0, 1, 2, 3].map((index) => (
+                  <motion.span
+                    key={index}
+                    initial={{ opacity: 0, scale: 0.5, x: 0, y: 0 }}
+                    animate={{
+                      opacity: [0, 1, 0],
+                      scale: [0.5, 1, 0.6],
+                      x: [0, index % 2 === 0 ? -28 : 28],
+                      y: [0, index < 2 ? -24 : 24],
+                    }}
+                    transition={{ duration: 0.8, delay: 0.18 + index * 0.05 }}
+                    className="absolute h-2 w-2 rounded-full bg-accent"
+                  />
+                ))}
+              </motion.div>
+              <h2 className="text-xl font-semibold text-foreground">Password reset complete</h2>
               <p className="text-sm text-muted-foreground">
-                Your password has been reset successfully. You can now sign in with your new password.
+                Your new password is ready. Redirecting to sign in in {secondsRemaining} second{secondsRemaining === 1 ? "" : "s"}.
               </p>
               <Button className="w-full" onClick={() => navigate("/login")}>
-                Go to Login
+                Sign In Now
               </Button>
-            </div>
+            </motion.div>
           ) : !token ? (
             <div className="space-y-4 text-center">
               <p className="text-sm text-muted-foreground">
@@ -94,7 +137,7 @@ export default function ResetPassword() {
                   <Input
                     id="password"
                     type="password"
-                    placeholder="At least 6 characters"
+                    placeholder="Create a strong password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pl-10"
@@ -102,6 +145,7 @@ export default function ResetPassword() {
                     autoComplete="new-password"
                   />
                 </div>
+                <PasswordStrengthMeter password={password} />
               </div>
 
               <div className="space-y-2">
