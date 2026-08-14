@@ -54,4 +54,4 @@
 - [x] Add a $99 physical journal copy page for families, including ordering guidance
 - [x] Research and document PDF print-on-demand providers that print and ship to families
 - [x] Test the voice and physical-copy enhancements (39 tests, type check, and production build passed)
-- [ ] Publish the completed voice, physical-copy, password, and admin-login enhancements
+- [x] Publish the completed voice, physical-copy, password, and admin-login enhancements
