@@ -1,5 +1,3 @@
-import PDFDocument from "pdfkit";
-
 type JournalRecord = {
   id: number;
   weekNumber: number;
@@ -28,7 +26,8 @@ function ensureSpace(doc: PDFKit.PDFDocument, amount: number) {
   if (doc.y + amount > doc.page.height - doc.page.margins.bottom - 24) doc.addPage();
 }
 
-export function generateJournalPdf(input: { journal: JournalRecord; studentName: string }) {
+export async function generateJournalPdf(input: { journal: JournalRecord; studentName: string }) {
+  const { default: PDFDocument } = await import("pdfkit");
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: "LETTER", margin: 54, info: { Title: `UOA Journal Week ${input.journal.weekNumber}` } });
     const chunks: Buffer[] = [];

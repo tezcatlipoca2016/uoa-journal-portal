@@ -1,4 +1,3 @@
-import Stripe from "stripe";
 import type { PhysicalCopyOrder } from "../../drizzle/schema";
 import { ENV } from "./env";
 
@@ -16,6 +15,7 @@ export async function createPhysicalCopyCheckoutSession(order: PhysicalCopyOrder
     throw new Error("Stripe checkout is enabled but no server key is configured");
   }
 
+  const { default: Stripe } = await import("stripe");
   const stripe = new Stripe(ENV.stripeSecretKey);
   const session = await stripe.checkout.sessions.create({
     mode: "payment",

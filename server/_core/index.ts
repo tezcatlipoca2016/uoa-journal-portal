@@ -9,7 +9,6 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { voiceTranscriptionHandler } from "./voiceRoute";
-import { journalPdfHandler } from "./journalPdfRoute";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -39,7 +38,15 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   app.post("/api/audio/transcribe", voiceTranscriptionHandler);
-  app.get("/api/journals/:journalId/print.pdf", journalPdfHandler);
+  app.get("/api/journals/:journalId/print.pdf", async (req, res, next) => {
+    try {
+      const { journalPdfHandler } = await import("./journalPdfRoute");
+      return journalPdfHandler(req, res, next);
+    } catch (error) {
+      console.error("[Journal PDF] Export module unavailable", error);
+      return res.status(503).json({ error: "Journal PDF export is temporarily unavailable" });
+    }
+  });
   // tRPC API
   app.use(
     "/api/trpc",

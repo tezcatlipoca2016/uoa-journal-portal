@@ -8,8 +8,6 @@ import { z } from "zod";
 import { sdk } from "./_core/sdk";
 import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "../shared/passwordPolicy";
 import { ENV } from "./_core/env";
-import { sendPasswordResetEmail } from "./_core/resetEmail";
-import { createPhysicalCopyCheckoutSession } from "./_core/physicalCopyCheckout";
 
 const strongPasswordInput = z.string().refine(passwordMeetsPolicy, {
   message: PASSWORD_POLICY_MESSAGE,
@@ -127,6 +125,7 @@ export const appRouter = router({
         await setResetToken(input.email, token, expiresAt);
         const origin = requestOrigin(ctx.req);
         const resetUrl = `${origin}/reset-password?token=${token}`;
+        const { sendPasswordResetEmail } = await import("./_core/resetEmail");
         await sendPasswordResetEmail({
           to: user.email || input.email,
           name: user.name,
@@ -245,6 +244,7 @@ export const appRouter = router({
           shippingCountry: input.shippingCountry?.toUpperCase() || "US",
         });
         const origin = requestOrigin(ctx.req);
+        const { createPhysicalCopyCheckoutSession } = await import("./_core/physicalCopyCheckout");
         const checkout = await createPhysicalCopyCheckoutSession(order, origin);
         if (checkout.mode === "checkout") {
           await updatePhysicalCopyOrderCheckout(requestToken, checkout.sessionId);

@@ -1,4 +1,3 @@
-import { Resend } from "resend";
 import { ENV } from "./env";
 
 const SENDER = "UOA Journal Portal <Contact@universaloneacademy.com>";
@@ -28,6 +27,7 @@ export async function sendPasswordResetEmail(input: { to: string; name: string |
     return { delivered: false, reason: "not_configured" as const };
   }
 
+  const { Resend } = await import("resend");
   const resend = new Resend(ENV.resendApiKey);
   const content = buildPasswordResetEmail(input.name, input.resetUrl);
   const { data, error } = await resend.emails.send({

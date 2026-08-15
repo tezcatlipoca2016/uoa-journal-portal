@@ -1,7 +1,6 @@
 import type { RequestHandler } from "express";
 import { getJournalForPrint } from "../db";
 import { sdk } from "./sdk";
-import { generateJournalPdf } from "./journalPdf";
 
 type AuthenticatedUser = { id: number; role: "admin" | "user" };
 
@@ -31,6 +30,7 @@ export const journalPdfHandler: RequestHandler = async (req, res) => {
       return;
     }
 
+    const { generateJournalPdf } = await import("./journalPdf");
     const pdf = await generateJournalPdf({
       journal: record.journal,
       studentName: record.studentName || "Student",
