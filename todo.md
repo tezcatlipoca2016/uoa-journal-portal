@@ -62,4 +62,6 @@
 - [x] Implement provider-ready password-reset email delivery using Contact@universaloneacademy.com
 - [x] Add automated coverage for checkout draft, PDF export, and email delivery fallback
 - [x] Validate the draft checkout, export, and email enhancements (44 tests, type check, and production build)
-- [ ] Publish the draft checkout, PDF export, and email delivery enhancements
+- [x] Publish the draft checkout, PDF export, and email delivery enhancements
+- [ ] Verify the live production domain serves the latest draft checkout and secure reset experience
+- [ ] Redeploy the latest verified build after the production service returned a 500 response
