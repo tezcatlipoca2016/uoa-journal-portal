@@ -14,14 +14,10 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
-  const [resetToken, setResetToken] = useState<string | null>(null);
 
   const requestReset = trpc.auth.requestPasswordReset.useMutation({
-    onSuccess: (data) => {
+    onSuccess: () => {
       setSent(true);
-      if (data.resetToken) {
-        setResetToken(data.resetToken);
-      }
       setIsSubmitting(false);
     },
     onError: (error) => {
@@ -66,21 +62,9 @@ export default function ForgotPassword() {
               </div>
               <p className="text-sm text-muted-foreground">
                 If an account exists for <span className="font-medium text-foreground">{email}</span>,
-                a password reset link has been generated.
+                we will email a password reset link if a matching account exists.
               </p>
-              {resetToken ? (
-                <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    Click below to set your new password.
-                  </p>
-                  <Button
-                    className="w-full"
-                    onClick={() => navigate(`/reset-password?token=${resetToken}`)}
-                  >
-                    Reset My Password
-                  </Button>
-                </div>
-              ) : null}
+              <p className="text-xs text-muted-foreground">For your security, the reset link is never shown on this page.</p>
               <button
                 onClick={() => navigate("/login")}
                 className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mx-auto"

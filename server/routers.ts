@@ -7,10 +7,22 @@ import { journalRouter, adminJournalRouter } from "./features/journal";
 import { z } from "zod";
 import { sdk } from "./_core/sdk";
 import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "../shared/passwordPolicy";
+import { ENV } from "./_core/env";
+import { sendPasswordResetEmail } from "./_core/resetEmail";
+import { createPhysicalCopyCheckoutSession } from "./_core/physicalCopyCheckout";
 
 const strongPasswordInput = z.string().refine(passwordMeetsPolicy, {
   message: PASSWORD_POLICY_MESSAGE,
 });
+
+function requestOrigin(req: { headers: Record<string, string | string[] | undefined>; protocol?: string }) {
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin) return origin;
+  if (ENV.publicAppUrl) return ENV.publicAppUrl;
+  const host = req.headers.host;
+  if (typeof host === "string" && host) return `${req.protocol || "https"}://${host}`;
+  return "http://localhost:3000";
+}
 
 /**
  * Admin-only procedure that checks if user has admin role
@@ -102,7 +114,7 @@ export const appRouter = router({
       .input(z.object({
         email: z.string().email("Valid email is required"),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
         const { getUserByEmail, setResetToken } = await import('./db');
         const user = await getUserByEmail(input.email);
         // Always return success to prevent email enumeration
@@ -113,11 +125,16 @@ export const appRouter = router({
         const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
         await setResetToken(input.email, token, expiresAt);
-        // In production, email the reset link. For now, return the token
-        // so the frontend can redirect to the reset page.
-        const resetUrl = `${process.env.VITE_FRONTEND_FORGE_API_URL || ''}/reset-password?token=${token}`;
-        console.log(`[Password Reset] Token generated for ${input.email}: ${token}`);
-        return { success: true, resetToken: token };
+        const origin = requestOrigin(ctx.req);
+        const resetUrl = `${origin}/reset-password?token=${token}`;
+        await sendPasswordResetEmail({
+          to: user.email || input.email,
+          name: user.name,
+          resetUrl,
+          tokenId: token,
+        });
+        // Always return the same public response; never reveal account or provider state.
+        return { success: true };
       }),
     resetPassword: publicProcedure
       .input(z.object({
@@ -201,6 +218,40 @@ export const appRouter = router({
       await markNotificationAsRead(input.notificationId);
       return { success: true };
     }),
+  }),
+
+  physicalCopy: router({
+    request: publicProcedure
+      .input(z.object({
+        purchaserName: z.string().trim().min(2, "Your name is required").max(255),
+        purchaserEmail: z.string().trim().email("A valid email is required"),
+        studentName: z.string().trim().min(2, "Student name is required").max(255),
+        journalId: z.number().int().positive().optional(),
+        recipientName: z.string().trim().max(255).optional(),
+        shippingAddress: z.string().trim().max(2000).optional(),
+        shippingCity: z.string().trim().max(160).optional(),
+        shippingRegion: z.string().trim().max(160).optional(),
+        shippingPostalCode: z.string().trim().max(32).optional(),
+        shippingCountry: z.string().trim().length(2).optional(),
+        phone: z.string().trim().max(64).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { createPhysicalCopyOrder, updatePhysicalCopyOrderCheckout } = await import("./db");
+        const requestToken = crypto.randomUUID().replace(/-/g, "");
+        const order = await createPhysicalCopyOrder({
+          ...input,
+          requestToken,
+          purchaserEmail: input.purchaserEmail.toLowerCase(),
+          shippingCountry: input.shippingCountry?.toUpperCase() || "US",
+        });
+        const origin = requestOrigin(ctx.req);
+        const checkout = await createPhysicalCopyCheckoutSession(order, origin);
+        if (checkout.mode === "checkout") {
+          await updatePhysicalCopyOrderCheckout(requestToken, checkout.sessionId);
+          return { success: true, requestToken, checkoutMode: "checkout" as const, checkoutUrl: checkout.checkoutUrl };
+        }
+        return { success: true, requestToken, checkoutMode: "draft" as const };
+      }),
   }),
 
   journal: journalRouter,

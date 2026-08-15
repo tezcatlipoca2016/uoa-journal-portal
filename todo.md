@@ -55,3 +55,11 @@
 - [x] Research and document PDF print-on-demand providers that print and ship to families
 - [x] Test the voice and physical-copy enhancements (39 tests, type check, and production build passed)
 - [x] Publish the completed voice, physical-copy, password, and admin-login enhancements
+- [x] Prepare a draft $99 Stripe checkout flow without activating payment processing
+- [x] Keep live Stripe Checkout Session creation disabled until the user activates payment settings
+- [x] Add fulfillment order data and print-ready journal PDF export
+- [x] Add a physical-copy checkout page with family delivery details and payment placeholder
+- [x] Implement provider-ready password-reset email delivery using Contact@universaloneacademy.com
+- [x] Add automated coverage for checkout draft, PDF export, and email delivery fallback
+- [x] Validate the draft checkout, export, and email enhancements (44 tests, type check, and production build)
+- [ ] Publish the draft checkout, PDF export, and email delivery enhancements

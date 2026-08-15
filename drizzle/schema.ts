@@ -117,6 +117,34 @@ export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = typeof notifications.$inferInsert;
 
 /**
+ * Family requests for a print-on-demand physical journal copy. This stores
+ * fulfillment-specific details and only essential future Stripe identifiers.
+ */
+export const physicalCopyOrders = mysqlTable("physicalCopyOrders", {
+  id: int("id").autoincrement().primaryKey(),
+  requestToken: varchar("requestToken", { length: 64 }).notNull().unique(),
+  purchaserName: varchar("purchaserName", { length: 255 }).notNull(),
+  purchaserEmail: varchar("purchaserEmail", { length: 320 }).notNull(),
+  studentName: varchar("studentName", { length: 255 }).notNull(),
+  journalId: int("journalId"),
+  recipientName: varchar("recipientName", { length: 255 }),
+  shippingAddress: text("shippingAddress"),
+  shippingCity: varchar("shippingCity", { length: 160 }),
+  shippingRegion: varchar("shippingRegion", { length: 160 }),
+  shippingPostalCode: varchar("shippingPostalCode", { length: 32 }),
+  shippingCountry: varchar("shippingCountry", { length: 2 }).default("US"),
+  phone: varchar("phone", { length: 64 }),
+  stripeCheckoutSessionId: varchar("stripeCheckoutSessionId", { length: 255 }),
+  stripePaymentIntentId: varchar("stripePaymentIntentId", { length: 255 }),
+  fulfillmentStatus: mysqlEnum("fulfillmentStatus", ["draft", "checkout_started", "paid", "pdf_ready", "sent_to_printer", "shipped", "cancelled"]).default("draft").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PhysicalCopyOrder = typeof physicalCopyOrders.$inferSelect;
+export type InsertPhysicalCopyOrder = typeof physicalCopyOrders.$inferInsert;
+
+/**
  * Relations for notifications.
  */
 export const notificationsRelations = relations(notifications, ({ one }) => ({

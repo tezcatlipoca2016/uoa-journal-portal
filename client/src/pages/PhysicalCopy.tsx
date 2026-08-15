@@ -1,8 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, PackageCheck, Printer, Truck } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, PackageCheck, Printer, ShieldCheck, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
+import { useState } from "react";
+import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 
 const PACKAGE_FEATURES = [
   "A professionally prepared, print-ready journal PDF",
@@ -13,6 +19,35 @@ const PACKAGE_FEATURES = [
 
 export default function PhysicalCopy() {
   const [, navigate] = useLocation();
+  const [form, setForm] = useState({
+    purchaserName: "", purchaserEmail: "", studentName: "", recipientName: "",
+    shippingAddress: "", shippingCity: "", shippingRegion: "", shippingPostalCode: "", shippingCountry: "US", phone: "",
+  });
+  const [requestSaved, setRequestSaved] = useState(false);
+  const requestOrder = trpc.physicalCopy.request.useMutation({
+    onSuccess: (data) => {
+      if (data.checkoutMode === "checkout" && data.checkoutUrl) {
+        window.open(data.checkoutUrl, "_blank", "noopener,noreferrer");
+        toast.success("Opening secure checkout in a new tab");
+      } else {
+        setRequestSaved(true);
+      }
+    },
+    onError: (error) => toast.error(error.message || "Could not save the family copy request"),
+  });
+  const update = (field: keyof typeof form, value: string) => setForm(current => ({ ...current, [field]: value }));
+  const submitDraft = (event: React.FormEvent) => {
+    event.preventDefault();
+    requestOrder.mutate({
+      ...form,
+      recipientName: form.recipientName || undefined,
+      shippingAddress: form.shippingAddress || undefined,
+      shippingCity: form.shippingCity || undefined,
+      shippingRegion: form.shippingRegion || undefined,
+      shippingPostalCode: form.shippingPostalCode || undefined,
+      phone: form.phone || undefined,
+    });
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
@@ -48,7 +83,7 @@ export default function PhysicalCopy() {
           <Card className="p-7 shadow-sm">
             <h2 className="text-2xl font-semibold text-foreground">Family physical-copy package</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              The package price is <strong className="text-foreground">$99 USD</strong>. The UOA team confirms the family delivery address and fulfillment options before a copy is sent.
+              The package price is <strong className="text-foreground">$99 USD</strong>. Save the family delivery details below; checkout stays in draft until UOA activates Stripe.
             </p>
             <div className="mt-6 space-y-4">
               {PACKAGE_FEATURES.map((feature) => (
@@ -58,13 +93,8 @@ export default function PhysicalCopy() {
                 </div>
               ))}
             </div>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Button asChild className="gap-2">
-                <a href="mailto:Contact@universaloneacademy.com?subject=Physical%20Journal%20Copy%20Request">
-                  Request a family copy <PackageCheck className="h-4 w-4" />
-                </a>
-              </Button>
-              <Button variant="outline" onClick={() => navigate("/")}>Return home</Button>
+            <div className="mt-7 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-foreground">
+              <div className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /><span><strong>Draft checkout:</strong> your request can be saved now, but no payment is collected and no order is sent to a printer until UOA activates payments.</span></div>
             </div>
           </Card>
 
@@ -85,6 +115,37 @@ export default function PhysicalCopy() {
             </div>
           </Card>
         </div>
+
+        <section className="mt-12">
+          <Card className="mx-auto max-w-3xl p-7 shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-semibold text-foreground">Family copy request</h2>
+                <p className="mt-2 text-sm text-muted-foreground">Provide the delivery details now. This is a saved draft request, not a payment form.</p>
+              </div>
+              <PackageCheck className="h-6 w-6 text-primary" />
+            </div>
+            {requestSaved ? (
+              <div className="mt-6 rounded-lg border border-accent/30 bg-accent/10 p-5 text-sm text-foreground">
+                <CheckCircle2 className="mb-2 h-6 w-6 text-accent" />
+                <p className="font-semibold">Your draft request was saved.</p>
+                <p className="mt-1 text-muted-foreground">No payment has been taken. The UOA team will contact you at the email provided when checkout and fulfillment are activated.</p>
+              </div>
+            ) : (
+              <form onSubmit={submitDraft} className="mt-6 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2"><Label htmlFor="purchaserName">Your name</Label><Input id="purchaserName" value={form.purchaserName} onChange={event => update("purchaserName", event.target.value)} required /></div>
+                  <div className="space-y-2"><Label htmlFor="purchaserEmail">Your email</Label><Input id="purchaserEmail" type="email" value={form.purchaserEmail} onChange={event => update("purchaserEmail", event.target.value)} required /></div>
+                  <div className="space-y-2"><Label htmlFor="studentName">Student name</Label><Input id="studentName" value={form.studentName} onChange={event => update("studentName", event.target.value)} required /></div>
+                  <div className="space-y-2"><Label htmlFor="recipientName">Recipient name</Label><Input id="recipientName" value={form.recipientName} onChange={event => update("recipientName", event.target.value)} placeholder="Family member receiving the copy" /></div>
+                </div>
+                <div className="space-y-2"><Label htmlFor="shippingAddress">Delivery address</Label><Textarea id="shippingAddress" value={form.shippingAddress} onChange={event => update("shippingAddress", event.target.value)} placeholder="Street address, apartment, or other delivery instructions" rows={3} /></div>
+                <div className="grid gap-4 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="shippingCity">City</Label><Input id="shippingCity" value={form.shippingCity} onChange={event => update("shippingCity", event.target.value)} /></div><div className="space-y-2"><Label htmlFor="shippingRegion">State / region</Label><Input id="shippingRegion" value={form.shippingRegion} onChange={event => update("shippingRegion", event.target.value)} /></div><div className="space-y-2"><Label htmlFor="shippingPostalCode">Postal code</Label><Input id="shippingPostalCode" value={form.shippingPostalCode} onChange={event => update("shippingPostalCode", event.target.value)} /></div></div>
+                <div className="flex flex-col gap-3 sm:flex-row"><Button type="submit" className="gap-2" disabled={requestOrder.isPending}>{requestOrder.isPending ? "Saving draft..." : "Save $99 family copy request"}<PackageCheck className="h-4 w-4" /></Button><Button type="button" variant="outline" onClick={() => navigate("/")}>Return home</Button></div>
+              </form>
+            )}
+          </Card>
+        </section>
 
         <section className="mt-12">
           <div className="max-w-2xl">

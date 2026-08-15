@@ -1,7 +1,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { useLocation, useParams } from "wouter";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -87,6 +87,12 @@ export default function AdminJournalReview() {
             </div>
 
             <div className="flex gap-4 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={() => window.open(`/api/journals/${journal.id}/print.pdf`, "_blank", "noopener,noreferrer")}
+              >
+                <Download className="mr-2 h-4 w-4" /> Export print-ready PDF
+              </Button>
               <Button
                 onClick={() => handleReview("approved")}
                 disabled={isReviewing}

@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, journals, journalReviews, notifications, InsertNotification } from "../drizzle/schema";
+import { InsertUser, users, journals, journalReviews, notifications, InsertNotification, physicalCopyOrders, PhysicalCopyOrder } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import bcrypt from "bcryptjs";
 
@@ -201,6 +201,73 @@ export async function getAllJournals() {
     .leftJoin(users, eq(journals.studentId, users.id))
     .orderBy(desc(journals.submittedAt));
   return result;
+}
+
+export async function getJournalForPrint(journalId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select({
+    journal: journals,
+    studentName: users.name,
+  })
+    .from(journals)
+    .leftJoin(users, eq(journals.studentId, users.id))
+    .where(eq(journals.id, journalId))
+    .limit(1);
+  return result[0];
+}
+
+export type CreatePhysicalCopyOrderInput = {
+  requestToken: string;
+  purchaserName: string;
+  purchaserEmail: string;
+  studentName: string;
+  journalId?: number;
+  recipientName?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingRegion?: string;
+  shippingPostalCode?: string;
+  shippingCountry?: string;
+  phone?: string;
+};
+
+export async function createPhysicalCopyOrder(input: CreatePhysicalCopyOrderInput): Promise<PhysicalCopyOrder> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(physicalCopyOrders).values({
+    ...input,
+    journalId: input.journalId ?? null,
+    recipientName: input.recipientName || null,
+    shippingAddress: input.shippingAddress || null,
+    shippingCity: input.shippingCity || null,
+    shippingRegion: input.shippingRegion || null,
+    shippingPostalCode: input.shippingPostalCode || null,
+    shippingCountry: input.shippingCountry || "US",
+    phone: input.phone || null,
+    fulfillmentStatus: "draft",
+  });
+  const created = await getPhysicalCopyOrderByToken(input.requestToken);
+  if (!created) throw new Error("Failed to create physical-copy order");
+  return created;
+}
+
+export async function getPhysicalCopyOrderByToken(requestToken: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(physicalCopyOrders)
+    .where(eq(physicalCopyOrders.requestToken, requestToken))
+    .limit(1);
+  return result[0];
+}
+
+export async function updatePhysicalCopyOrderCheckout(requestToken: string, stripeCheckoutSessionId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.update(physicalCopyOrders).set({
+    stripeCheckoutSessionId,
+    fulfillmentStatus: "checkout_started",
+  }).where(eq(physicalCopyOrders.requestToken, requestToken));
 }
 
 export async function createJournal(studentId: number, weekNumber: number, content: unknown) {
