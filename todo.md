@@ -65,3 +65,8 @@
 - [x] Publish the draft checkout, PDF export, and email delivery enhancements
 - [ ] Verify the live production domain serves the latest draft checkout and secure reset experience
 - [ ] Redeploy the latest verified build after the production service returned a 500 response
+- [x] Isolate the deployment-incompatible runtime dependencies causing the production outage
+- [ ] Complete a hosting-compatible replacement that also serves successfully on the production domain
+- [ ] Confirm the public production domain loads successfully after the repair
+- [ ] Fix the remaining production-only 500 response after the native integration rewrite
+- [ ] Verify live home, family-copy, and forgot-password pages after the production repair

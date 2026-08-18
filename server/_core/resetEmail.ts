@@ -22,26 +22,32 @@ export function buildPasswordResetEmail(name: string | null, resetUrl: string) {
 }
 
 export async function sendPasswordResetEmail(input: { to: string; name: string | null; resetUrl: string; tokenId: string }) {
-  if (!ENV.resendApiKey) {
+  if (!ENV.resendApiKey || typeof fetch !== "function") {
     console.warn("[Password Reset] Email delivery is not configured; reset link was not sent.");
     return { delivered: false, reason: "not_configured" as const };
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(ENV.resendApiKey);
   const content = buildPasswordResetEmail(input.name, input.resetUrl);
-  const { data, error } = await resend.emails.send({
-    from: SENDER,
-    to: [input.to],
-    subject: content.subject,
-    html: content.html,
-    text: content.text,
-    headers: { "Idempotency-Key": `password-reset/${input.tokenId}` },
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ENV.resendApiKey}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `password-reset/${input.tokenId}`,
+    },
+    body: JSON.stringify({
+      from: SENDER,
+      to: [input.to],
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+    }),
   });
 
-  if (error) {
-    console.error("[Password Reset] Email provider rejected delivery", error.message);
+  if (!response.ok) {
+    console.error("[Password Reset] Email provider rejected delivery", response.status);
     return { delivered: false, reason: "provider_error" as const };
   }
-  return { delivered: Boolean(data?.id), reason: "sent" as const };
+  const data = await response.json() as { id?: string };
+  return { delivered: Boolean(data.id), reason: "sent" as const };
 }
