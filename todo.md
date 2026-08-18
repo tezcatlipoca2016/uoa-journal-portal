@@ -55,3 +55,9 @@
 - [x] Research and document PDF print-on-demand providers that print and ship to families
 - [x] Test the voice and physical-copy enhancements (39 tests, type check, and production build passed)
 - [x] Publish the completed voice, physical-copy, password, and admin-login enhancements
+- [x] Rebuild a non-chargeable $99 family-copy draft request flow on the stable production baseline
+- [x] Add protected print-ready journal PDF export without third-party server dependencies
+- [x] Replace browser-exposed reset tokens with Resend-ready secure email delivery
+- [x] Add and run regression coverage for the rebuilt integrations (42 tests passed)
+- [ ] Validate and publish the repaired production release
+- [ ] Verify the live production home, family-copy, and forgot-password pages after repair

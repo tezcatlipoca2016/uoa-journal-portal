@@ -7,6 +7,7 @@ import { journalRouter, adminJournalRouter } from "./features/journal";
 import { z } from "zod";
 import { sdk } from "./_core/sdk";
 import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "../shared/passwordPolicy";
+import { sendPasswordResetEmail } from "./_core/resetEmail";
 
 const strongPasswordInput = z.string().refine(passwordMeetsPolicy, {
   message: PASSWORD_POLICY_MESSAGE,
@@ -102,7 +103,7 @@ export const appRouter = router({
       .input(z.object({
         email: z.string().email("Valid email is required"),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
         const { getUserByEmail, setResetToken } = await import('./db');
         const user = await getUserByEmail(input.email);
         // Always return success to prevent email enumeration
@@ -113,11 +114,9 @@ export const appRouter = router({
         const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
         await setResetToken(input.email, token, expiresAt);
-        // In production, email the reset link. For now, return the token
-        // so the frontend can redirect to the reset page.
-        const resetUrl = `${process.env.VITE_FRONTEND_FORGE_API_URL || ''}/reset-password?token=${token}`;
-        console.log(`[Password Reset] Token generated for ${input.email}: ${token}`);
-        return { success: true, resetToken: token };
+        const origin = typeof ctx.req.headers.origin === "string" ? ctx.req.headers.origin : `${ctx.req.protocol || "https"}://${ctx.req.headers.host || "localhost:3000"}`;
+        await sendPasswordResetEmail({ to: user.email || input.email, name: user.name, resetUrl: `${origin}/reset-password?token=${token}`, tokenId: token });
+        return { success: true };
       }),
     resetPassword: publicProcedure
       .input(z.object({
@@ -200,6 +199,24 @@ export const appRouter = router({
       const { markNotificationAsRead } = await import('./db');
       await markNotificationAsRead(input.notificationId);
       return { success: true };
+    }),
+  }),
+
+  physicalCopy: router({
+    request: publicProcedure.input(z.object({
+      purchaserName: z.string().trim().min(2),
+      purchaserEmail: z.string().email(),
+      studentName: z.string().trim().min(2),
+      recipientName: z.string().trim().optional(),
+      shippingAddress: z.string().trim().optional(),
+      shippingCity: z.string().trim().optional(),
+      shippingRegion: z.string().trim().optional(),
+      shippingPostalCode: z.string().trim().optional(),
+    })).mutation(async ({ input }) => {
+      const { createPhysicalCopyOrder } = await import("./db");
+      const requestToken = crypto.randomUUID().replace(/-/g, "");
+      await createPhysicalCopyOrder({ ...input, requestToken, purchaserEmail: input.purchaserEmail.toLowerCase() });
+      return { success: true, requestToken, checkoutMode: "draft" as const };
     }),
   }),
 

@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, journals, journalReviews, notifications, InsertNotification } from "../drizzle/schema";
+import { InsertUser, users, journals, journalReviews, notifications, InsertNotification, physicalCopyOrders, PhysicalCopyOrder } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import bcrypt from "bcryptjs";
 
@@ -201,6 +201,47 @@ export async function getAllJournals() {
     .leftJoin(users, eq(journals.studentId, users.id))
     .orderBy(desc(journals.submittedAt));
   return result;
+}
+
+export async function getJournalForPrint(journalId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select({ journal: journals, studentName: users.name })
+    .from(journals)
+    .leftJoin(users, eq(journals.studentId, users.id))
+    .where(eq(journals.id, journalId))
+    .limit(1);
+  return result[0];
+}
+
+export type CreatePhysicalCopyOrderInput = {
+  requestToken: string;
+  purchaserName: string;
+  purchaserEmail: string;
+  studentName: string;
+  recipientName?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingRegion?: string;
+  shippingPostalCode?: string;
+};
+
+export async function createPhysicalCopyOrder(input: CreatePhysicalCopyOrderInput): Promise<PhysicalCopyOrder> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(physicalCopyOrders).values({
+    ...input,
+    recipientName: input.recipientName || null,
+    shippingAddress: input.shippingAddress || null,
+    shippingCity: input.shippingCity || null,
+    shippingRegion: input.shippingRegion || null,
+    shippingPostalCode: input.shippingPostalCode || null,
+    shippingCountry: "US",
+    fulfillmentStatus: "draft",
+  });
+  const result = await db.select().from(physicalCopyOrders).where(eq(physicalCopyOrders.requestToken, input.requestToken)).limit(1);
+  if (!result[0]) throw new Error("Failed to save family-copy request");
+  return result[0];
 }
 
 export async function createJournal(studentId: number, weekNumber: number, content: unknown) {
