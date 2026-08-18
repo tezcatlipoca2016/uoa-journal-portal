@@ -59,5 +59,6 @@
 - [x] Add protected print-ready journal PDF export without third-party server dependencies
 - [x] Replace browser-exposed reset tokens with Resend-ready secure email delivery
 - [x] Add and run regression coverage for the rebuilt integrations (42 tests passed)
-- [ ] Validate and publish the repaired production release
-- [ ] Verify the live production home, family-copy, and forgot-password pages after repair
+- [x] Validate and publish the repaired production release (42 tests, type check, production build, and recovery deployment)
+- [x] Verify the live production home, family-copy, and forgot-password pages after repair
+- [x] Verify the production home page after the repaired release is published
