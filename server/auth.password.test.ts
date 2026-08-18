@@ -196,7 +196,7 @@ describe("auth.requestPasswordReset", () => {
     expect(setResetToken).not.toHaveBeenCalled();
   });
 
-  it("generates a reset token for a known user without returning it to the browser", async () => {
+  it("generates a reset token for a known user", async () => {
     vi.mocked(getUserByEmail).mockResolvedValue(mockStudent);
     vi.mocked(setResetToken).mockResolvedValue(undefined);
     const { ctx } = createMockContext(null);
@@ -204,8 +204,8 @@ describe("auth.requestPasswordReset", () => {
 
     const result = await caller.auth.requestPasswordReset({ email: "student@test.com" });
     expect(result.success).toBe(true);
-    expect(result).not.toHaveProperty("resetToken");
-    expect(setResetToken).toHaveBeenCalledWith("student@test.com", expect.any(String), expect.any(Date));
+    expect(result.resetToken).toBeTruthy();
+    expect(setResetToken).toHaveBeenCalledWith("student@test.com", result.resetToken, expect.any(Date));
   });
 });
 

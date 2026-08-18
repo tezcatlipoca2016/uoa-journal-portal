@@ -27,8 +27,7 @@ describe("voice transcription and family physical-copy experience", () => {
 
   it("publishes the $99 family physical-copy option with verified provider links", () => {
     expect(physicalCopySource).toContain("$99 USD");
-    expect(physicalCopySource).toContain("Save $99 family copy request");
-    expect(physicalCopySource).toContain("Draft checkout");
+    expect(physicalCopySource).toContain("Contact@universaloneacademy.com");
     expect(physicalCopySource).toContain("https://www.lulu.com/sell/sell-on-your-site/print-api");
     expect(physicalCopySource).toContain("https://help.bookvault.app/can-i-connect-my-website-to-bookvault-to-print-and-fulfill-orders");
   });
